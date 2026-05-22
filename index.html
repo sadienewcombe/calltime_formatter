@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calltime Sheet Formatter</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #eceae5;
+  padding: 28px 24px;
+  color: #111;
+  min-height: 100vh;
+}
+
+/* ── Upload screen ─────────────────────────────────────────── */
+#upload-screen {
+  max-width: 520px;
+  margin: 80px auto 0;
+  text-align: center;
+}
+#upload-screen h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  margin-bottom: 6px;
+}
+#upload-screen p {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 32px;
+}
+#drop-zone {
+  border: 2px dashed #bbb;
+  border-radius: 12px;
+  padding: 52px 32px;
+  background: white;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+#drop-zone:hover, #drop-zone.drag-over {
+  border-color: #1a5c2e;
+  background: #f5fbf7;
+}
+#drop-zone svg { color: #aaa; transition: color 0.15s; }
+#drop-zone:hover svg, #drop-zone.drag-over svg { color: #1a5c2e; }
+#drop-zone .dz-title { font-size: 16px; font-weight: 600; color: #222; }
+#drop-zone .dz-sub { font-size: 13px; color: #888; }
+#drop-zone .dz-btn {
+  margin-top: 6px;
+  padding: 9px 22px;
+  background: #1a5c2e;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#drop-zone .dz-btn:hover { background: #154d26; }
+#file-input { display: none; }
+
+/* ── Toolbar ────────────────────────────────────────────────── */
+#toolbar {
+  display: none;
+  max-width: 900px;
+  margin: 0 auto 24px;
+  background: white;
+  border-radius: 9px;
+  border: 0.5px solid #d0cdc7;
+  padding: 13px 18px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#toolbar-meta { font-size: 13px; color: #555; }
+#toolbar-meta strong { color: #111; font-weight: 600; }
+.tbtn {
+  padding: 8px 16px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #ccc;
+  background: white;
+  color: #333;
+  transition: background 0.1s;
+}
+.tbtn:hover { background: #f5f5f5; }
+.tbtn-primary {
+  background: #1a5c2e;
+  color: white;
+  border-color: #1a5c2e;
+}
+.tbtn-primary:hover { background: #154d26; border-color: #154d26; }
+#toolbar-btns { display: flex; gap: 8px; }
+
+/* ── Sheets wrapper ─────────────────────────────────────────── */
+#sheets-wrap { max-width: 900px; margin: 0 auto; }
+
+/* ── Individual sheet ───────────────────────────────────────── */
+.sheet {
+  background: white;
+  border: 0.5px solid #ccc;
+  border-radius: 6px;
+  padding: 26px 30px 22px;
+  margin-bottom: 18px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #111;
+}
+
+/* Top header row */
+.sh-top {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 18px;
+  margin-bottom: 12px;
+}
+
+.sh-name {
+  font-size: 20px;
+  font-weight: 700;
+  border-bottom: 2px solid #111;
+  padding-bottom: 5px;
+  margin-bottom: 9px;
+  letter-spacing: -0.2px;
+}
+
+.sh-address-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  row-gap: 1px;
+  font-size: 11.5px;
+  align-items: baseline;
+}
+.sh-address-grid .lbl { font-weight: 700; white-space: nowrap; }
+
+/* Right column */
+.sh-right { font-size: 11.5px; }
+.sh-vanid { font-size: 10.5px; color: #555; text-align: right; margin-bottom: 6px; }
+.ask-badge {
+  display: inline-block;
+  background: #1a5c2e;
+  color: white;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 3px;
+  margin-bottom: 7px;
+}
+.avg-give { font-size: 11px; color: #555; margin-bottom: 8px; }
+.ph-row { display: grid; grid-template-columns: 66px 1fr; line-height: 1.9; }
+.ph-lbl { font-weight: 700; }
+.email-line { margin-top: 5px; font-size: 11px; }
+.email-line .ph-lbl { font-weight: 700; }
+
+/* Divider */
+.sh-rule { border: none; border-top: 1px solid #999; margin: 12px 0; }
+
+/* Contributions header table */
+.contrib-section-label {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+.contrib-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+.contrib-table th {
+  font-weight: 700;
+  padding: 2px 6px;
+  border-bottom: 1.5px solid #111;
+  text-align: left;
+}
+.contrib-table td {
+  padding: 2px 6px;
+  border-bottom: 0.5px solid #ddd;
+  height: 18px;
+}
+
+/* Background info */
+.bg-info-text {
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: #222;
+  margin-bottom: 8px;
+}
+
+/* Contribution history boxes */
+.hist-box {
+  border: 0.5px solid #999;
+  margin-bottom: -0.5px;
+  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.hist-box-title { font-weight: 700; font-size: 11.5px; margin-bottom: 3px; }
+.hist-box-content { color: #333; }
+
+/* Bottom sections */
+.sh-bottom { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 14px; border: 0.5px solid #999; }
+.sh-bottom-section { padding: 8px 10px; border-right: 0.5px solid #999; }
+.sh-bottom-section:last-child { border-right: none; }
+.sh-bottom-title { font-weight: 700; font-size: 12.5px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 0.5px solid #ccc; }
+.sh-bottom-cols { display: grid; font-size: 10.5px; font-weight: 700; color: #666; }
+.notes-cols { grid-template-columns: 80px 1fr; }
+.contact-cols { grid-template-columns: 80px 80px 1fr; }
+.sh-bottom-body { height: 44px; }
+
+/* ── Print styles ───────────────────────────────────────────── */
+@media print {
+  body {
+    background: white !important;
+    padding: 0 !important;
+  }
+  #upload-screen,
+  #toolbar { display: none !important; }
+  #sheets-wrap { max-width: 100%; margin: 0; }
+
+  .sheet {
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 18mm 18mm 14mm !important;
+    page-break-after: always;
+    page-break-inside: auto;
+    box-shadow: none !important;
+  }
+  .sheet:last-child { page-break-after: avoid; }
+
+  .hist-box, .sh-bottom, .sh-bottom-section { border-color: #999 !important; }
+  .ask-badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  @page {
+    size: letter;
+    margin: 0;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- Upload screen -->
+<div id="upload-screen">
+  <h1>Calltime Sheet Formatter</h1>
+  <p>Upload a calltime CSV to generate print-ready call sheets as a PDF.</p>
+  <div id="drop-zone">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14,2 14,8 20,8"/>
+      <line x1="12" y1="18" x2="12" y2="12"/>
+      <polyline points="9,15 12,12 15,15"/>
+    </svg>
+    <span class="dz-title">Drop your CSV file here</span>
+    <span class="dz-sub">or click to browse</span>
+    <button class="dz-btn" onclick="document.getElementById('file-input').click(); event.stopPropagation();">Browse file</button>
+  </div>
+  <input type="file" id="file-input" accept=".csv">
+</div>
+
+<!-- Toolbar -->
+<div id="toolbar">
+  <div id="toolbar-meta"></div>
+  <div id="toolbar-btns">
+    <button class="tbtn" onclick="resetTool()">&#8635; Change file</button>
+    <button class="tbtn tbtn-primary" onclick="window.print()">&#128438; Download PDF</button>
+  </div>
+</div>
+
+<!-- Rendered sheets -->
+<div id="sheets-wrap"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+// ── Drag & drop ───────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+function loadFile(file) {
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: ({ data }) => renderAll(data, file.name)
+  });
+}
+
+function resetTool() {
+  document.getElementById('upload-screen').style.display = 'block';
+  document.getElementById('toolbar').style.display = 'none';
+  document.getElementById('sheets-wrap').innerHTML = '';
+  fileInput.value = '';
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+function fmtMoney(val) {
+  if (!val && val !== 0) return '';
+  const n = parseFloat(val);
+  if (isNaN(n)) return val;
+  return '$' + Math.round(n).toLocaleString();
+}
+
+function preferredPhone(row) {
+  return row.mobile || row.home || row.work || '';
+}
+
+function cleanBioGive(text) {
+  if (!text) return '';
+  // Round the ugly floats in givepercycle
+  return text.replace(/givepercycle:\s*\$?([\d.]+)/g, (_, n) => {
+    return 'givepercycle: ' + fmtMoney(n);
+  });
+}
+
+function parseContribSections(raw) {
+  if (!raw || !raw.trim()) return [];
+  const sections = [];
+  const lines = raw.split('\n');
+  let title = null, contentLines = [];
+
+  for (const line of lines) {
+    const t = line.trim();
+    if (t.startsWith('---------')) {
+      if (title !== null) {
+        sections.push({ title, content: cleanContribContent(contentLines.join(' ')) });
+      }
+      title = t.replace(/^-+\s*/, '').replace(/:\s*$/, '').trim();
+      contentLines = [];
+    } else if (t) {
+      contentLines.push(t);
+    }
+  }
+  if (title !== null) {
+    sections.push({ title, content: cleanContribContent(contentLines.join(' ')) });
+  }
+  return sections;
+}
+
+function cleanContribContent(text) {
+  // Remove trailing empty commas like ", , , , ,"
+  return text.replace(/(,\s*){2,}/g, ', ').replace(/,\s*$/, '').trim();
+}
+
+// ── Render ────────────────────────────────────────────────────
+function renderAll(rows, filename) {
+  document.getElementById('upload-screen').style.display = 'none';
+  document.getElementById('toolbar').style.display = 'flex';
+  document.getElementById('toolbar-meta').innerHTML =
+    `<strong>${rows.length}</strong> sheet${rows.length !== 1 ? 's' : ''} &nbsp;·&nbsp; ${filename}`;
+  document.getElementById('sheets-wrap').innerHTML = rows.map(renderSheet).join('');
+}
+
+function renderSheet(row) {
+  const name = [row.first_name, row.last_name].filter(Boolean).join(' ');
+  const cityStateZip = [row.city, row.state, row.zip].filter(Boolean).join(', ');
+  const fullAddress = [row.address, cityStateZip].filter(Boolean).join(', ');
+  const preferred = preferredPhone(row);
+  const contribSections = parseContribSections(row.bio_contributions);
+  const bgText = [row.bio_demographics, cleanBioGive(row.bio_give)].filter(Boolean).join('    ');
+
+  // Phone rows
+  const phoneRows = [
+    { label: 'Preferred:', val: preferred },
+    { label: 'Work:',      val: row.work   || '' },
+    { label: 'Mobile:',    val: row.mobile || '' },
+    { label: 'Home:',      val: row.home   || '' },
+    { label: 'Other:',     val: ''              },
+  ].map(p => `
+    <div class="ph-row">
+      <span class="ph-lbl">${p.label}</span>
+      <span>${p.val}</span>
+    </div>`).join('');
+
+  // Contribution history blocks
+  const histHtml = contribSections.length
+    ? contribSections.map(s => `
+        <div class="hist-box">
+          <div class="hist-box-title">${s.title}:</div>
+          <div class="hist-box-content">${s.content}</div>
+        </div>`).join('')
+    : '<div class="hist-box" style="color:#aaa; font-style:italic;">No contribution history</div>';
+
+  return `
+<div class="sheet">
+  <!-- Header -->
+  <div class="sh-top">
+    <div>
+      <div class="sh-name">${name}</div>
+      <div class="sh-address-grid">
+        <span class="lbl">Primary Address:</span><span>${fullAddress}</span>
+        ${row.employer   ? `<span class="lbl">Employer:</span><span>${row.employer}</span>` : ''}
+        ${row.occupation ? `<span class="lbl">Occupation:</span><span>${row.occupation}</span>` : ''}
+        ${row.spouse     ? `<span class="lbl">Spouse:</span><span>${row.spouse}</span>` : ''}
+        ${row.used_to_live ? `<span class="lbl" style="color:#666">Prev. location:</span><span style="color:#666">${row.used_to_live}</span>` : ''}
+      </div>
+    </div>
+    <div class="sh-right">
+      <div class="sh-vanid">VAN ID &nbsp;</div>
+      ${row.ask ? `<div class="ask-badge">Ask: ${fmtMoney(row.ask)}</div>` : ''}
+      <div class="avg-give">Avg/cycle: ${fmtMoney(row.avg_give_per_cycle)}</div>
+      ${phoneRows}
+      <div class="email-line">
+        <span class="ph-lbl">Primary Email:</span>&nbsp;${row.email1 || ''}
+      </div>
+      ${row.linkedin_url ? `<div style="font-size:10.5px; margin-top:4px; color:#1a5c2e;">${row.linkedin_url}</div>` : ''}
+    </div>
+  </div>
+
+  <!-- Contributions table (empty header — for calltime notes) -->
+  <div class="contrib-section-label">Contributions</div>
+  <table class="contrib-table">
+    <thead>
+      <tr>
+        <th style="width:70px">Date</th>
+        <th style="width:70px">Amount</th>
+        <th style="width:80px">Cycle</th>
+        <th style="width:70px">Period</th>
+        <th>Source</th>
+        <th>Designation</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+
+  <hr class="sh-rule">
+
+  <!-- Background information -->
+  <div class="contrib-section-label">Background Information</div>
+  <div class="bg-info-text">${bgText}</div>
+
+  <!-- Contribution history sections -->
+  <div style="margin-top:8px;">${histHtml}</div>
+
+  <!-- Notes / Contact History / Tags -->
+  <div class="sh-bottom">
+    <div class="sh-bottom-section">
+      <div class="sh-bottom-title">Notes</div>
+      <div class="sh-bottom-cols notes-cols"><span>Date</span><span>Note</span></div>
+      <div class="sh-bottom-body"></div>
+    </div>
+    <div class="sh-bottom-section">
+      <div class="sh-bottom-title">Contact History</div>
+      <div class="sh-bottom-cols contact-cols"><span>Date</span><span>Outcome</span><span>Note</span></div>
+      <div class="sh-bottom-body"></div>
+    </div>
+    <div class="sh-bottom-section">
+      <div class="sh-bottom-title">Tags</div>
+      <div class="sh-bottom-body"></div>
+    </div>
+  </div>
+</div>`;
+}
+</script>
+</body>
+</html>
